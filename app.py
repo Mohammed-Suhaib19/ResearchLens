@@ -7,6 +7,16 @@ from datetime import datetime
 from pathlib import Path
 
 import streamlit as st
+
+
+st.set_page_config(
+    page_title="ResearchLens",
+    page_icon="📚",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+
 from sentence_transformers import SentenceTransformer
 
 from agentic_rag import run_agentic_rag
@@ -31,14 +41,6 @@ from retrieval.reranker import load_reranker
 from vector_store.chroma_manager import (
     count_embeddings_for_file,
     get_vector_count,
-)
-
-
-st.set_page_config(
-    page_title="ResearchLens",
-    page_icon="📚",
-    layout="wide",
-    initial_sidebar_state="expanded",
 )
 
 
