@@ -26,7 +26,7 @@ from document_processing.pdf_extractor import (
 )
 from document_processing.storage import save_uploaded_pdf
 from embeddings.embedding_manager import generate_embeddings_for_file
-from llm_client import BASE_URL, MODEL_NAME
+from llm_client import BASE_URL, GEMINI_API_KEY, LLM_PROVIDER, MODEL_NAME
 from retrieval.reranker import load_reranker
 from vector_store.chroma_manager import (
     count_embeddings_for_file,
@@ -44,9 +44,24 @@ st.set_page_config(
 
 def require_demo_access():
     """Protect hosted demo access with a shared passcode from the environment."""
+    access_required = os.getenv("RESEARCHLENS_REQUIRE_ACCESS", "false").lower() == "true"
+    try:
+        access_required = access_required or str(
+            st.secrets.get("RESEARCHLENS_REQUIRE_ACCESS", "false")
+        ).lower() == "true"
+    except Exception:
+        pass
+
     access_password = os.getenv("RESEARCHLENS_ACCESS_PASSWORD", "").strip()
     if not access_password:
-        if os.getenv("RESEARCHLENS_REQUIRE_ACCESS", "false").lower() == "true":
+        try:
+            access_password = str(
+                st.secrets.get("RESEARCHLENS_ACCESS_PASSWORD", "")
+            ).strip()
+        except Exception:
+            pass
+    if not access_password:
+        if access_required:
             st.error("The demo access code has not been configured yet.")
             st.stop()
         return
@@ -87,8 +102,11 @@ def get_reranker():
     return load_reranker()
 
 
-def check_ollama_status():
-    """Check the configured local Ollama endpoint and requested model."""
+def check_ai_status():
+    """Check model configuration and, for Ollama, the model endpoint."""
+    if LLM_PROVIDER == "gemini":
+        return "Ready" if GEMINI_API_KEY else "Not configured"
+
     url = BASE_URL.rstrip("/") + "/api/tags"
     try:
         request = urllib.request.Request(url, method="GET")
@@ -425,12 +443,14 @@ with st.sidebar:
     }[navigation_label]
     st.divider()
     with st.container(border=True):
-        st.caption("LOCAL AI STATUS")
-        ai_status = check_ollama_status()
+        st.caption("AI STATUS")
+        ai_status = check_ai_status()
         if ai_status == "Ready":
-            st.success("Ollama ready")
+            st.success(f"{('Gemini' if LLM_PROVIDER == 'gemini' else 'Ollama')} ready")
         elif ai_status == "Model missing":
             st.warning("Configured model not found")
+        elif ai_status == "Not configured":
+            st.error("Gemini API key not configured")
         else:
             st.error("Ollama unavailable")
         st.caption(f"Model  |  {MODEL_NAME}")

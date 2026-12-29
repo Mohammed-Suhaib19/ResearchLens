@@ -1,8 +1,8 @@
 # ResearchLens
 
-ResearchLens is a local Streamlit research assistant. It uses SQLite and
-ChromaDB for storage, Sentence Transformers for retrieval, and Ollama for
-planning and answer generation.
+ResearchLens is a Streamlit research assistant. It uses SQLite and ChromaDB
+for storage, Sentence Transformers for retrieval, and supports Ollama or the
+Gemini API for planning and answer generation.
 
 ## Local configuration
 
@@ -35,32 +35,41 @@ The app stores uploaded PDFs in `uploads/`, relational records in
 
 ## Deployment notes
 
-- The default Ollama URL is `http://localhost:11434`. In a hosted deployment,
-  `localhost` refers to the app host, so set `OLLAMA_BASE_URL` to an Ollama
-  service reachable from that host and make sure `qwen3:4b` is installed there.
+- Local development defaults to Ollama at `http://localhost:11434`.
 - `RESEARCHLENS_DATA_DIR` controls where SQLite, ChromaDB, and uploaded PDFs
   are stored. It defaults to the project root for local development.
-- Render deployment configuration is in `render.yaml`. It attaches a disk at
-  `/var/data` and enables a shared demo access code. Set both `OLLAMA_BASE_URL`
-  and `RESEARCHLENS_ACCESS_PASSWORD` in Render before the service is usable.
-- The Ollama endpoint must be reachable by Render and protected from public
-  access. Do not expose an unauthenticated Ollama port to the internet.
+- Streamlit Community Cloud can host the demo without a hosting charge. Set
+  `LLM_PROVIDER = "gemini"`, `GEMINI_API_KEY`, and
+  `RESEARCHLENS_ACCESS_PASSWORD` in the app's Secrets settings.
+- The free Gemini API tier has model and quota limits. Review Google's current
+  terms before sending research content; free-tier content may be used to
+  improve Google's products.
+- Streamlit Community Cloud does not guarantee that local files persist. The
+  uploaded PDFs, SQLite records, and Chroma index may need to be re-created
+  after an app restart.
 
-## Render deployment
+## Streamlit Community Cloud deployment
 
-1. In Render, create a Blueprint from the `Mohammed-Suhaib19/ResearchLens`
-   GitHub repository and select `render.yaml`.
-2. Enter `OLLAMA_BASE_URL` for a secured, hosted Ollama endpoint with
-   `qwen3:4b` already installed. The endpoint cannot be your computer's
-   `localhost` address.
-3. Set a long, unique `RESEARCHLENS_ACCESS_PASSWORD` and deploy. Share the
-   resulting Render URL and access code only with the intended demo audience.
-4. The first deploy installs the Python dependencies and downloads the
-   embedding and reranker models. This can take several minutes.
+1. Open [share.streamlit.io](https://share.streamlit.io/) and sign in with
+   GitHub.
+2. Create an app from `Mohammed-Suhaib19/ResearchLens`, branch `main`, file
+   `app.py`.
+3. In the app's Settings → Secrets, add:
 
-Render's persistent disk keeps uploaded PDFs and the SQLite/Chroma indexes
-across restarts. This deployment uses one service instance because the disk is
-attached to that instance.
+   ```toml
+   RESEARCHLENS_REQUIRE_ACCESS = "true"
+   RESEARCHLENS_ACCESS_PASSWORD = "choose-a-long-private-demo-code"
+   LLM_PROVIDER = "gemini"
+   GEMINI_API_KEY = "paste-your-key-here"
+   GEMINI_MODEL = "gemini-3.5-flash-lite"
+   ```
+
+4. Save the secrets and restart the app if it does not restart automatically.
+   Share the resulting `streamlit.app` URL and access code with the demo
+   audience.
+
+Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/api-keys).
+Do not commit the key to GitHub or put it in a source file.
 
 ## Replacing source files
 
