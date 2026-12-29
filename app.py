@@ -254,51 +254,101 @@ def render_upload_form(key="paper_upload_form"):
 
 
 def render_assistant_message(message):
-    st.markdown(message.get("content", ""))
     response = message.get("response")
     if not response:
+        st.markdown(message.get("content", ""))
         return
 
     citation_check = response.get("citation_validation", {})
     faithfulness = response.get("faithfulness_evaluation", {})
-    citation_col, faithfulness_col = st.columns(2)
-    with citation_col:
-        if citation_check.get("valid"):
-            st.success("Citation IDs match the displayed sources.")
-        elif response.get("sources"):
-            st.warning("Citation validation needs review.")
-        else:
-            st.info("No evidence was retrieved for citation.")
-    with faithfulness_col:
-        status = faithfulness.get("status", "not evaluated")
-        if status == "passed":
-            st.success("Faithfulness review passed.")
-        elif status == "failed":
-            st.warning("Potentially unsupported claims were found.")
-        else:
-            st.info("Faithfulness could not be evaluated.")
-
-    with st.expander("Answer verification details"):
-        evaluation = response.get("evaluation", {})
-        st.write("Evidence sufficient:", evaluation.get("sufficient", False))
-        st.write("Evidence review:", evaluation.get("reason", "Not available"))
-        if faithfulness.get("reason"):
-            st.write("Faithfulness review:", faithfulness["reason"])
-        for claim in faithfulness.get("unsupported_claims", []):
-            st.warning(f"Claim to review: {claim}")
-
+    evaluation = response.get("evaluation", {})
     sources = response.get("sources", [])
-    if sources:
-        st.markdown("#### Supporting evidence")
-        for source in sources:
-            title = source.get("title") or source.get("filename") or "Research paper"
-            label = f"[{source.get('source_id', '?')}] {title}"
-            with st.expander(label):
-                st.caption(
-                    f"{source.get('filename') or 'Filename unavailable'} · "
-                    f"Page {source.get('page_number') or 'unknown'}"
-                )
-                st.write(source.get("text", ""))
+
+    answer_col, evidence_col = st.columns([1.65, 1], gap="large")
+    with answer_col:
+        st.markdown("#### ResearchLens answer")
+        if not evaluation.get("sufficient", False) and sources:
+            st.warning("The retrieved evidence may not fully answer this question.")
+        st.markdown(message.get("content", ""))
+        if response.get("query_type"):
+            st.caption(
+                f"{response['query_type'].replace('_', ' ').title()}  |  "
+                f"{response.get('retrieval_rounds', 1)} retrieval round(s)"
+            )
+
+    with evidence_col:
+        st.markdown("#### Evidence")
+        if not sources:
+            st.info("No supporting passages were retrieved.")
+        else:
+            citation_state = "IDs checked" if citation_check.get("valid") else "Review citations"
+            st.caption(f"{len(sources)} passages  |  {citation_state}")
+            for source in sources:
+                source_id = source.get("source_id", "?")
+                title = source.get("title") or source.get("filename") or "Research paper"
+                short_title = title if len(title) <= 32 else title[:29] + "…"
+                with st.popover(f"{source_id}  ·  {short_title}"):
+                    st.markdown(f"**{title}**")
+                    st.caption(
+                        f"{source.get('filename') or 'Filename unavailable'}  |  "
+                        f"Page {source.get('page_number') or 'unknown'}"
+                    )
+                    st.write(source.get("text", ""))
+
+        status = faithfulness.get("status", "not evaluated")
+        if citation_check.get("valid"):
+            st.caption("✓ Citation IDs match the source list")
+        elif sources:
+            st.caption("! Review citation references")
+        if status == "passed":
+            st.caption("✓ Faithfulness review passed")
+        elif status == "failed":
+            st.caption("! Faithfulness review found unsupported claims")
+
+        with st.expander("Verification details"):
+            st.write("Evidence sufficient:", evaluation.get("sufficient", False))
+            if evaluation.get("reason"):
+                st.write("Evidence review:", evaluation["reason"])
+            if faithfulness.get("reason"):
+                st.write("Faithfulness review:", faithfulness["reason"])
+            for claim in faithfulness.get("unsupported_claims", []):
+                st.warning(f"Claim to review: {claim}")
+
+
+def render_recent_exchange(history):
+    if not history:
+        return
+
+    answer_index = next(
+        (index for index in range(len(history) - 1, -1, -1)
+         if history[index].get("role") == "assistant"),
+        None,
+    )
+    if answer_index is None:
+        return
+
+    question_index = next(
+        (index for index in range(answer_index - 1, -1, -1)
+         if history[index].get("role") == "user"),
+        None,
+    )
+    earlier = history[:question_index] if question_index is not None else history[:answer_index]
+    if earlier:
+        with st.expander(f"Earlier conversation  ·  {len(earlier) // 2} previous turn(s)"):
+            for item in earlier:
+                if item.get("role") == "user":
+                    st.markdown("**You**")
+                    st.write(item.get("content", ""))
+                elif item.get("role") == "assistant":
+                    st.markdown("**ResearchLens**")
+                    st.write(item.get("content", ""))
+                st.divider()
+
+    if question_index is not None:
+        with st.chat_message("user"):
+            st.markdown(history[question_index].get("content", ""))
+    with st.chat_message("assistant"):
+        render_assistant_message(history[answer_index])
 
 
 initialize_database()
@@ -469,25 +519,22 @@ elif page == "Ask ResearchLens":
             st.session_state.chat_history = []
             st.rerun()
 
-    for message in st.session_state.chat_history:
-        with st.chat_message(message["role"]):
-            if message["role"] == "assistant":
-                render_assistant_message(message)
-            else:
-                st.markdown(message.get("content", ""))
-
-    st.markdown("### Questions to get started")
-    example_questions = [
-        "What are the main findings across my papers?",
-        "Which methods do the papers use?",
-        "Where do the papers disagree?",
-    ]
-    example_cols = st.columns(3)
-    for index, example in enumerate(example_questions):
-        if example_cols[index].button(
-            example, key=f"suggested_question_{index}", use_container_width=True
-        ):
-            st.session_state.pending_question = example
+    if st.session_state.chat_history:
+        render_recent_exchange(st.session_state.chat_history)
+    else:
+        st.markdown("### Start with a research question")
+        st.caption("Try one of these, or write your own below.")
+        example_questions = [
+            "What are the main findings across my papers?",
+            "Which methods do the papers use?",
+            "Where do the papers disagree?",
+        ]
+        example_cols = st.columns(3)
+        for index, example in enumerate(example_questions):
+            if example_cols[index].button(
+                example, key=f"suggested_question_{index}", use_container_width=True
+            ):
+                st.session_state.pending_question = example
 
     question = st.chat_input("Ask a question about your research papers")
     pending_question = st.session_state.pop("pending_question", None)
