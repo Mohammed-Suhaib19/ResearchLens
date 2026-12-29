@@ -1,4 +1,5 @@
 import math
+import os
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -7,7 +8,8 @@ import chromadb
 
 # Persistent local vector database directory.
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-CHROMA_PATH = str(PROJECT_ROOT / "database" / "chroma_db")
+DATA_ROOT = Path(os.getenv("RESEARCHLENS_DATA_DIR", str(PROJECT_ROOT))).expanduser()
+CHROMA_PATH = str(DATA_ROOT / "database" / "chroma_db")
 COLLECTION_NAME = "researchlens_chunks"
 
 Path(CHROMA_PATH).mkdir(parents=True, exist_ok=True)

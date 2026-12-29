@@ -1,3 +1,4 @@
+import hmac
 import json
 import os
 import urllib.error
@@ -39,6 +40,41 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+
+
+def require_demo_access():
+    """Protect hosted demo access with a shared passcode from the environment."""
+    access_password = os.getenv("RESEARCHLENS_ACCESS_PASSWORD", "").strip()
+    if not access_password:
+        if os.getenv("RESEARCHLENS_REQUIRE_ACCESS", "false").lower() == "true":
+            st.error("The demo access code has not been configured yet.")
+            st.stop()
+        return
+
+    if st.session_state.get("researchlens_authenticated"):
+        with st.sidebar:
+            if st.button("Sign out", use_container_width=True):
+                st.session_state.pop("researchlens_authenticated", None)
+                st.rerun()
+        return
+
+    st.title("ResearchLens")
+    st.subheader("Faculty demo access")
+    st.caption("Enter the access code shared by the project team.")
+    with st.form("researchlens_access_form"):
+        entered_password = st.text_input("Access code", type="password")
+        submitted = st.form_submit_button("Continue", type="primary")
+    if submitted:
+        if hmac.compare_digest(
+            entered_password.encode("utf-8"), access_password.encode("utf-8")
+        ):
+            st.session_state.researchlens_authenticated = True
+            st.rerun()
+        st.error("That access code is not correct.")
+    st.stop()
+
+
+require_demo_access()
 
 
 @st.cache_resource

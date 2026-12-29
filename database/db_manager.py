@@ -1,11 +1,13 @@
 import json
+import os
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DATABASE_PATH = str(PROJECT_ROOT / "database" / "researchlens.db")
+DATA_ROOT = Path(os.getenv("RESEARCHLENS_DATA_DIR", str(PROJECT_ROOT))).expanduser()
+DATABASE_PATH = str(DATA_ROOT / "database" / "researchlens.db")
 
 
 @contextmanager

@@ -5,7 +5,8 @@ from pathlib import Path
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-UPLOAD_DIRECTORY = PROJECT_ROOT / "uploads"
+DATA_ROOT = Path(os.getenv("RESEARCHLENS_DATA_DIR", str(PROJECT_ROOT))).expanduser()
+UPLOAD_DIRECTORY = DATA_ROOT / "uploads"
 
 
 def save_uploaded_pdf(uploaded_file):
