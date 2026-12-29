@@ -1,0 +1,29 @@
+# Local configuration and private data
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.pdf
+*.crdownload
+database/chroma_db/
+uploads/
+research_papers/
+
+# Python and local environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.vscode/
+
+# Model and editor output
+*.log
+*.zip
+.DS_Store
